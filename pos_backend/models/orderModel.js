@@ -43,11 +43,20 @@ const orderSchema = new mongoose.Schema(
       ref: "Table",
     },
     paymentMethod: { type: String, default: "Cash" },
+    // Sent by the till for each cart. A repeat with the same id (double tap,
+    // retry after a network error) returns this order instead of a duplicate.
+    clientRequestId: { type: String },
   },
   { timestamps: true }
 );
 
 // Add index on orderDate for better query performance
 orderSchema.index({ orderDate: 1 });
+
+// Unique only where set, so orders created before this field existed are unaffected
+orderSchema.index(
+  { clientRequestId: 1 },
+  { unique: true, partialFilterExpression: { clientRequestId: { $type: "string" } } }
+);
 
 module.exports = mongoose.model("Order", orderSchema);

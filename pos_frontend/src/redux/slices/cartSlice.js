@@ -10,18 +10,18 @@ const cartSlice = createSlice({
       state.push(action.payload);
     },
     addCombo: (state, action) => {
-      // Add combo as a special cart item
-      const totalPrice = action.payload.totalPrice;
-      const totalItems = action.payload.totalItems;
+      // A combo is one unit: quantity = number of combos and pricePerQuantity =
+      // the price of one combo, so +/− adds or removes whole combos
+      const { name, products, setPrice, sets } = action.payload;
 
       state.push({
         id: `combo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-        name: action.payload.name,
-        pricePerQuantity: totalItems > 0 ? totalPrice / totalItems : 0,
-        quantity: totalItems,
-        price: totalPrice,
+        name,
+        pricePerQuantity: setPrice,
+        quantity: sets,
+        price: setPrice * sets,
         isCombo: true,
-        comboProducts: action.payload.products,
+        comboProducts: products, // quantities for ONE combo
       });
     },
     removeItem: (state, action) => {

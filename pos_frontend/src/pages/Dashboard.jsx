@@ -14,6 +14,7 @@ import AdminReportsView from "../components/dashboard/AdminReportsView";
 import AdminSessionSalesView from "../components/dashboard/AdminSessionSalesView";
 import AdminEmployeesView from "../components/dashboard/AdminEmployeesView";
 import AdminExpenseCategoriesView from "../components/dashboard/AdminExpenseCategoriesView";
+import AdminUsersView from "../components/dashboard/AdminUsersView";
 import BestSelling from "../components/dashboard/BestSelling";
 import Modal from "../components/dashboard/Modal";
 import EditModal from "../components/dashboard/EditModal";
@@ -97,6 +98,7 @@ const Dashboard = () => {
     if (pathname.includes("reports") || pathname.includes("view-report"))
       return "reports";
     if (pathname.includes("/employees")) return "employees";
+    if (pathname.includes("/users")) return "users";
 
     if (urlSection === "session-sales") return "session-sales";
     if (urlSection === "total-categories" || urlSection === "categories")
@@ -128,6 +130,8 @@ const Dashboard = () => {
       navigate("/dashboard/best-selling");
     } else if (sectionId === "employees") {
       navigate("/dashboard/employees");
+    } else if (sectionId === "users") {
+      navigate("/dashboard/users");
     } else if (sectionId === "expense-categories") {
       navigate("/dashboard/expense-categories");
     } else if (sectionId === "orders") {
@@ -486,6 +490,8 @@ const Dashboard = () => {
               )}
 
               {activeSection === "employees" && <AdminEmployeesView />}
+
+              {activeSection === "users" && <AdminUsersView />}
 
               {activeSection === "expense-categories" && <AdminExpenseCategoriesView />}
 

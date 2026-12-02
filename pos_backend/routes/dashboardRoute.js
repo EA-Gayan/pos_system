@@ -1,5 +1,5 @@
 const express = require("express");
-const { isVerifiedUser } = require("../middleware/tokenVerification");
+const { isVerifiedUser, isAdmin } = require("../middleware/tokenVerification");
 const {
   getItemDetails,
   getWeeklyIncomeExpenses,
@@ -9,10 +9,13 @@ const {
 } = require("../controllers/dashboardController");
 const router = express.Router();
 
-router.route("/item-details").get(isVerifiedUser, getItemDetails);
-router.route("/getWeeklyData").get(isVerifiedUser, getWeeklyIncomeExpenses);
-router.route("/getMonthlyData").get(isVerifiedUser, getMonthlyIncomeExpenses);
-router.route("/best-selling").get(isVerifiedUser, getBestSellingProducts);
-router.route("/session-sales").get(isVerifiedUser, getTodaySessionSales);
+// The admin dashboard's figures are admin-only
+router.use(isVerifiedUser, isAdmin);
+
+router.route("/item-details").get(getItemDetails);
+router.route("/getWeeklyData").get(getWeeklyIncomeExpenses);
+router.route("/getMonthlyData").get(getMonthlyIncomeExpenses);
+router.route("/best-selling").get(getBestSellingProducts);
+router.route("/session-sales").get(getTodaySessionSales);
 
 module.exports = router;

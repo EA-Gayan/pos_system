@@ -20,11 +20,15 @@ import WaiterMenu from "./pages/WaiterMenu";
 import Orders from "./pages/Orders";
 import Tables from "./pages/Tables";
 import BestSelling from "./components/dashboard/BestSelling";
+import useLoadData from "./hooks/useLoadData";
 
 function Layout() {
   const location = useLocation();
   const hideHeader = ["/auth"];
-  const userRole = localStorage.getItem("role");
+  // Re-check the saved login with the server; its role replaces localStorage's
+  useLoadData();
+  const userRole =
+    useSelector((state) => state.user.role) || localStorage.getItem("role");
   const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
   const hideTimerRef = useRef(null);
 
@@ -140,7 +144,7 @@ function Layout() {
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -148,7 +152,7 @@ function Layout() {
           <Route
             path="/dashboard/best-selling"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -156,7 +160,7 @@ function Layout() {
           <Route
             path="/dashboard/:section"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute adminOnly>
                 <Dashboard />
               </ProtectedRoute>
             }

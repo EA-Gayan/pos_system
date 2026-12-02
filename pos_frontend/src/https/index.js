@@ -4,19 +4,30 @@ import axios from "axios";
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
   withCredentials: true,
+  // Show an error instead of spinning forever if the server never answers
+  timeout: 20000,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
   },
 });
 
+// Excel / PDF downloads are built on the server and can take longer
+const DOWNLOAD_TIMEOUT = 60000;
+
 //api endpoints for making requests to the backend
 
 // Auth Endpoints
 export const login = (data) => api.post("/api/user/login", data);
-export const register = (data) => api.post("/api/user/register", data);
 export const getUserData = () => api.get("/api/user");
 export const logout = () => api.post("/api/user/logout");
+
+// User Account Endpoints (admin only — there is no public sign-up)
+export const getUserAccounts = () => api.get("/api/user/all");
+export const createUserAccount = (data) =>
+  api.post("/api/user/register", data);
+export const deleteUserAccount = (userId) =>
+  api.delete(`/api/user/${userId}`);
 
 // Table Endpoints
 export const updateTable = ({ tableId, ...tableData }) =>
@@ -45,6 +56,7 @@ export const getfindOrders = (data) => api.post(`/api/order/findOrders`, data);
 export const exportIncomeRecord = async (type) => {
   const response = await api.get(`/api/report/income/${type}`, {
     responseType: "blob", //This tells axios to expect binary data
+    timeout: DOWNLOAD_TIMEOUT,
   });
 
   return response;
@@ -75,7 +87,11 @@ export const getMonthlyData = (month) =>
   api.get("/api/dashboard/getMonthlyData", { params: { month } });
 // Monthly profit & loss workbook (income, expenses, net profit) as a blob
 export const exportProfitReport = (month) =>
-  api.get("/api/report/profit/month", { params: { month }, responseType: "blob" });
+  api.get("/api/report/profit/month", {
+    params: { month },
+    responseType: "blob",
+    timeout: DOWNLOAD_TIMEOUT,
+  });
 export const getBestSellingProducts = (period) =>
   api.get(`/api/dashboard/best-selling`, { params: { period } });
 export const getTodaySessionSales = () =>
@@ -96,6 +112,7 @@ export const searchExpenseRecord = (query, params) =>
 export const exportExpenseRecord = async (type) => {
   const response = await api.get(`/api/report/expenses/${type}`, {
     responseType: "blob", //This tells axios to expect binary data
+    timeout: DOWNLOAD_TIMEOUT,
   });
 
   return response;
@@ -133,6 +150,7 @@ export const downloadEmployeePayslip = ({ employeeId, month, asOf }) =>
   api.get(`/api/employee/${employeeId}/payslip`, {
     params: { month, asOf },
     responseType: "blob",
+    timeout: DOWNLOAD_TIMEOUT,
   });
 export const deleteEmployeeSalaryEntry =({ employeeId, entryId }) =>
   api.delete(`/api/employee/${employeeId}/salary-history/${entryId}`);

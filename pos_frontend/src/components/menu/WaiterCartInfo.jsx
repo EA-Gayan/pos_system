@@ -16,6 +16,7 @@ import { addOrder, updateTable, updateTableCart, clearTableCart } from "../../ht
 import { OrderTypes } from "../../enum/orderTypes";
 import Invoice from "../invoice/invoice";
 import { useNavigate } from "react-router-dom";
+import useOrderRequestId from "../../hooks/useOrderRequestId";
 
 const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
   const dispatch = useDispatch();
@@ -28,6 +29,11 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
   const [showInvoice, setShowInvoice] = useState(false);
   const [orderInfo, setOrderInfo] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Same cart → same id, so the server never creates the same order twice
+  const getOrderRequestId = useOrderRequestId(cartData);
+  // Blocks a second tap that lands before React re-renders the disabled button
+  const isSubmittingRef = useRef(false);
 
   const handleRemove = (itemId) => {
     dispatch(removeTableCartItem(itemId));
@@ -136,6 +142,7 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
   });
 
   const handleCompleteOrder = async () => {
+    if (isSubmittingRef.current) return;
     if (!cartData.length) {
       enqueueSnackbar("Cart is empty. Please add items before placing an order.", { variant: "warning" });
       return;
@@ -144,6 +151,7 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
     const selectedSession = parseInt(localStorage.getItem("selectedStatus"), 10);
 
     const orderData = {
+      clientRequestId: getOrderRequestId(),
       customerDetails: {
         name: customerData.customerName,
         phone: customerData.customerPhone,
@@ -161,11 +169,14 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
       ...([1, 2, 3].includes(selectedSession) ? { mealSession: selectedSession } : {}),
     };
 
+    isSubmittingRef.current = true;
     try {
       await orderMutation.mutateAsync(orderData);
       setShowInvoice(true);
     } catch (error) {
       console.error("Order creation failed:", error);
+    } finally {
+      isSubmittingRef.current = false;
     }
   };
 
@@ -242,7 +253,7 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
                   </h1>
                   {item.isCombo && item.comboProducts && (
                     <div className="mt-2 pl-2 border-l-2 border-[#f6b100]/30">
-                      <p className="text-accent text-xs font-semibold mb-1">Includes:</p>
+                      <p className="text-accent text-xs font-semibold mb-1">Each combo includes:</p>
                       {item.comboProducts.map((product, index) => (
                         <p key={index} className="text-fg-muted text-xs">
                           • {product.quantity}x {product.name}
@@ -312,9 +323,9 @@ const WaiterCartInfo = ({ tableId, isOpen = true, onClose = () => {} }) => {
           <button
             className="flex-1 bg-[#f6b100] hover:bg-[#e5a400] py-3 rounded-lg text-[#1f1f1f] font-semibold transition-all cursor-pointer"
             onClick={handleCompleteOrder}
-            disabled={orderMutation.isLoading}
+            disabled={orderMutation.isPending}
           >
-            {orderMutation.isLoading ? "Placing..." : "Complete Order"}
+            {orderMutation.isPending ? "Placing..." : "Complete Order"}
           </button>
         </div>
       </div>
