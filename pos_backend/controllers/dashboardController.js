@@ -5,6 +5,7 @@ const Table = require("../models/tableModel");
 const OrderTypes = require("../enum/orderTypes");
 const Expenses = require("../models/expensesModel");
 const connectDB = require("../config/database");
+const { getDailyFinance, getMonthRange } = require("../services/dailyFinanceService");
 
 const getItemDetails = async (req, res, next) => {
   try {
@@ -42,6 +43,32 @@ const getItemDetails = async (req, res, next) => {
         color: "#735f32",
       },
     ]);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/dashboard/getMonthlyData?month=YYYY-MM — daily income vs expenses
+const getMonthlyIncomeExpenses = async (req, res, next) => {
+  try {
+    await connectDB();
+    const { month, startDate, endDate } = getMonthRange(req.query.month);
+    const days = await getDailyFinance(startDate, endDate);
+
+    const totals = days.reduce(
+      (acc, d) => ({
+        income: acc.income + d.income,
+        expenses: acc.expenses + d.expenses,
+        profit: acc.profit + d.profit,
+      }),
+      { income: 0, expenses: 0, profit: 0 }
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Monthly income and expenses retrieved",
+      data: { month, days, totals },
+    });
   } catch (error) {
     next(error);
   }
@@ -556,6 +583,7 @@ const getTodaySessionSales = async (req, res, next) => {
 module.exports = {
   getItemDetails,
   getWeeklyIncomeExpenses,
+  getMonthlyIncomeExpenses,
   getBestSellingProducts,
   getTodaySessionSales,
 };
