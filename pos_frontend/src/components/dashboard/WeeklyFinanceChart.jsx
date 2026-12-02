@@ -11,13 +11,31 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { getWeeklyData } from "../../https";
+import { getMonthlyData, getWeeklyData } from "../../https";
 import FullScreenLoader from "../shared/FullScreenLoader";
 import { useTheme } from "../../context/ThemeContext";
 import { RiMoneyDollarCircleLine } from "react-icons/ri";
 import { FaArrowTrendUp } from "react-icons/fa6";
 
-const WeeklyFinanceChart = () => {
+const localToday = () => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+};
+
+// "01 Dec" style label for a YYYY-MM-DD date (monthly view)
+const monthDayLabel = (dateStr, today) => {
+  if (dateStr === today) return "Today";
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+};
+
+/**
+ * Income vs expenses line chart.
+ *  period="week"  — Mon–Sun of the current week
+ *  period="month" — every day of the current calendar month
+ */
+const WeeklyFinanceChart = ({ period = "week" }) => {
+  const isMonth = period === "month";
   const { isDark } = useTheme();
   const chartColors = isDark
     ? { grid: "#2c2c2c", axis: "#3d3d3d", tick: "#9ca3af", dotRing: "#ffffff" }
@@ -27,17 +45,31 @@ const WeeklyFinanceChart = () => {
     isLoading,
     isError,
   } = useQuery({
-    queryKey: ["weeklyOrders"],
-    queryFn: getWeeklyData,
+    queryKey: [isMonth ? "monthlyFinance" : "weeklyOrders"],
+    queryFn: isMonth ? () => getMonthlyData() : getWeeklyData,
     keepPreviousData: true,
     onError: () => {
-      enqueueSnackbar("Failed to fetch weekly financial data", {
+      enqueueSnackbar(`Failed to fetch ${isMonth ? "monthly" : "weekly"} financial data`, {
         variant: "error",
       });
     },
   });
 
-  const rawData = resData?.data?.data || [];
+  const payload = resData?.data?.data;
+  const rawData = useMemo(() => {
+    if (!isMonth) return payload || [];
+    const today = localToday();
+    return (payload?.days || []).map((d) => ({
+      ...d,
+      dayLabel: monthDayLabel(d.date, today),
+    }));
+  }, [payload, isMonth]);
+
+  const monthName = useMemo(() => {
+    const [y, m] = (payload?.month || localToday().slice(0, 7)).split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  }, [payload]);
+  const periodPrefix = isMonth ? "Month" : "7-Day";
 
   // Format and enrich chart items
   const chartData = useMemo(() => {
@@ -144,7 +176,7 @@ const WeeklyFinanceChart = () => {
         <div className="bg-elevated border border-line-strong rounded-xl p-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-wider text-fg-dim font-medium">
-              7-Day Total Revenue
+              {periodPrefix} Total Revenue
             </p>
             <p className="text-base sm:text-lg font-bold text-emerald-400 mt-0.5">
               Rs. {weekSummary.totalIncome.toLocaleString()}
@@ -158,7 +190,7 @@ const WeeklyFinanceChart = () => {
         <div className="bg-elevated border border-line-strong rounded-xl p-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-wider text-fg-dim font-medium">
-              7-Day Total Expenses
+              {periodPrefix} Total Expenses
             </p>
             <p className="text-base sm:text-lg font-bold text-red-400 mt-0.5">
               Rs. {weekSummary.totalExpenses.toLocaleString()}
@@ -172,7 +204,7 @@ const WeeklyFinanceChart = () => {
         <div className="bg-elevated border border-line-strong rounded-xl p-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-wider text-fg-dim font-medium">
-              7-Day Net Profit
+              {periodPrefix} Net Profit
             </p>
             <p
               className={`text-base sm:text-lg font-bold mt-0.5 ${
@@ -183,7 +215,7 @@ const WeeklyFinanceChart = () => {
             </p>
           </div>
           <span className="text-[11px] font-semibold text-fg-dim bg-app px-2 py-1 rounded-md border border-line">
-            Mon - Sun
+            {isMonth ? monthName : "Mon - Sun"}
           </span>
         </div>
       </div>
@@ -194,7 +226,7 @@ const WeeklyFinanceChart = () => {
         </div>
       ) : chartData.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 text-fg-dim text-sm">
-          <p>No financial data recorded for this week.</p>
+          <p>No financial data recorded for this {isMonth ? "month" : "week"}.</p>
         </div>
       ) : (
         <div className="w-full h-[280px] sm:h-[350px]">
@@ -206,6 +238,8 @@ const WeeklyFinanceChart = () => {
               <CartesianGrid stroke={chartColors.grid} strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="displayLabel"
+                interval={isMonth ? "preserveStartEnd" : 0}
+                minTickGap={isMonth ? 12 : 5}
                 tick={{ fill: chartColors.tick, fontSize: 11 }}
                 axisLine={{ stroke: chartColors.axis }}
                 tickLine={{ stroke: chartColors.axis }}
@@ -232,7 +266,7 @@ const WeeklyFinanceChart = () => {
                 dataKey="income"
                 stroke="#10b981"
                 strokeWidth={3}
-                dot={{ r: 4, fill: "#10b981", strokeWidth: 0 }}
+                dot={{ r: isMonth ? 2.5 : 4, fill: "#10b981", strokeWidth: 0 }}
                 activeDot={{
                   r: 7,
                   fill: "#10b981",
@@ -246,7 +280,7 @@ const WeeklyFinanceChart = () => {
                 dataKey="expenses"
                 stroke="#ef4444"
                 strokeWidth={3}
-                dot={{ r: 4, fill: "#ef4444", strokeWidth: 0 }}
+                dot={{ r: isMonth ? 2.5 : 4, fill: "#ef4444", strokeWidth: 0 }}
                 activeDot={{
                   r: 7,
                   fill: "#ef4444",

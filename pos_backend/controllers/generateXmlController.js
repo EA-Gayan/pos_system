@@ -3,6 +3,8 @@ const Expenses = require("../models/expensesModel");
 const Product = require("../models/productModel");
 const generateExpensesReportService = require("../services/generateExpensesReport");
 const generateIncomeReportService = require("../services/generateIncomeReport");
+const generateProfitReportService = require("../services/generateProfitReport");
+const { getDailyFinance, getMonthRange } = require("../services/dailyFinanceService");
 
 const REPORT_LABELS = { today: "Today", week: "Week", month: "Month" };
 const reportLabel = (type) => REPORT_LABELS[type] || REPORT_LABELS.today;
@@ -184,7 +186,66 @@ const generateExpensesReport = async (req, res, next) => {
     next(err);
   }
 };
+// GET /api/report/profit/month?month=YYYY-MM — monthly income, expenses & net profit (.xlsx)
+const generateProfitReport = async (req, res, next) => {
+  try {
+    const { month, startDate, endDate } = getMonthRange(req.query.month);
+
+    const [days, expenseBreakdown] = await Promise.all([
+      getDailyFinance(startDate, endDate),
+      Expenses.aggregate([
+        { $match: { createdAt: { $gte: startDate, $lte: endDate } } },
+        {
+          $group: {
+            _id: "$description",
+            descriptionSi: { $last: "$descriptionSi" },
+            total: { $sum: "$amount" },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { total: -1 } },
+        {
+          $project: {
+            _id: 0,
+            description: "$_id",
+            descriptionSi: 1,
+            total: 1,
+            count: 1,
+          },
+        },
+      ]),
+    ]);
+
+    if (!days.some((d) => d.income || d.expenses)) {
+      return res.status(404).json({
+        success: false,
+        message: "No income or expenses found for this month",
+      });
+    }
+
+    const monthLabel = startDate.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+    const buffer = await generateProfitReportService(monthLabel, days, expenseBreakdown);
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="profit_loss_${month}.xlsx"`
+    );
+    res.setHeader("Content-Length", buffer.length);
+    res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   generateIncomeReport,
   generateExpensesReport,
+  generateProfitReport,
 };

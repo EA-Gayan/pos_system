@@ -71,6 +71,11 @@ export const searchProduct = (data) => api.post(`/api/product/search`, data);
 export const getDashboardItemsData = () =>
   api.get("/api/dashboard/item-details");
 export const getWeeklyData = () => api.get("/api/dashboard/getWeeklyData");
+export const getMonthlyData = (month) =>
+  api.get("/api/dashboard/getMonthlyData", { params: { month } });
+// Monthly profit & loss workbook (income, expenses, net profit) as a blob
+export const exportProfitReport = (month) =>
+  api.get("/api/report/profit/month", { params: { month }, responseType: "blob" });
 export const getBestSellingProducts = (period) =>
   api.get(`/api/dashboard/best-selling`, { params: { period } });
 export const getTodaySessionSales = () =>

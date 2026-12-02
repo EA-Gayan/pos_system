@@ -1,4 +1,7 @@
 import React from "react";
+import { useMutation } from "@tanstack/react-query";
+import { enqueueSnackbar } from "notistack";
+import { exportProfitReport } from "../../https";
 import {
   FaCalendarAlt,
   FaCalendarDay,
@@ -21,6 +24,38 @@ const AdminReportsView = ({
   ordersCount = 0,
 }) => {
   const netProfit = Number(earnings || 0) - Number(expenses || 0);
+
+  const profitReportMutation = useMutation({
+    mutationFn: () => exportProfitReport(),
+    onSuccess: (response) => {
+      const now = new Date();
+      const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const url = window.URL.createObjectURL(
+        new Blob([response.data], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        })
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `profit_loss_${month}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      enqueueSnackbar("Monthly profit & loss report downloaded!", { variant: "success" });
+    },
+    onError: async (error) => {
+      // Blob responses hide the JSON error message — read it back out
+      let message = "Failed to download the monthly report!";
+      try {
+        const text = await error?.response?.data?.text?.();
+        message = JSON.parse(text).message || message;
+      } catch {
+        // keep the generic message
+      }
+      enqueueSnackbar(message, { variant: "error" });
+    },
+  });
 
   return (
     <div className="flex flex-col space-y-6">
@@ -127,7 +162,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarDay className="text-sm" />
                 )}
-                <span>Download Today's Income</span>
+                <span>Today</span>
               </button>
 
               <button
@@ -140,7 +175,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarWeek className="text-sm text-accent" />
                 )}
-                <span>Download This Week's</span>
+                <span>This Week</span>
               </button>
 
               <button
@@ -153,7 +188,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarAlt className="text-sm text-accent" />
                 )}
-                <span>Download This Month's</span>
+                <span>This Month</span>
               </button>
             </div>
           </div>
@@ -193,7 +228,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarDay className="text-sm" />
                 )}
-                <span>Download Today's Expenses</span>
+                <span>Today</span>
               </button>
 
               <button
@@ -206,7 +241,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarWeek className="text-sm text-accent" />
                 )}
-                <span>Download This Week's</span>
+                <span>This Week</span>
               </button>
 
               <button
@@ -219,7 +254,7 @@ const AdminReportsView = ({
                 ) : (
                   <FaCalendarAlt className="text-sm text-accent" />
                 )}
-                <span>Download This Month's</span>
+                <span>This Month</span>
               </button>
             </div>
           </div>
@@ -238,6 +273,35 @@ const AdminReportsView = ({
         </div>
 
         <WeeklyFinanceChart />
+      </div>
+
+      {/* Monthly Visual Trends Chart + profit & loss download */}
+      <div className="bg-app border border-line rounded-2xl p-4 sm:p-6 shadow-sm">
+        <div className="mb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-fg text-base sm:text-lg tracking-wide">
+              Monthly Financial Trend Analysis
+            </h2>
+            <p className="text-xs text-fg-dim mt-0.5">
+              Daily revenue (green) vs. expenses (red) for every day of the current month.
+            </p>
+          </div>
+          <button
+            disabled={profitReportMutation.isPending}
+            onClick={() => profitReportMutation.mutate()}
+            className="shrink-0 flex items-center justify-center gap-2 bg-[#f6b100] hover:bg-yellow-400 disabled:opacity-60 text-[#1a1a1a] font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition cursor-pointer shadow-sm whitespace-nowrap"
+            title="Excel report: daily income, expenses and net profit, plus an expense breakdown by category"
+          >
+            {profitReportMutation.isPending ? (
+              <FaSpinner className="animate-spin text-sm" />
+            ) : (
+              <FaFileExcel className="text-sm" />
+            )}
+            <span>Download Monthly Profit &amp; Loss</span>
+          </button>
+        </div>
+
+        <WeeklyFinanceChart period="month" />
       </div>
     </div>
   );

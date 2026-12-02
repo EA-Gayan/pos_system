@@ -9,7 +9,7 @@ import {
   getExpenseEmployees,
   updateExpenseRecord,
 } from "../../https";
-import { localToday, toDateStr } from "../dashboard/employees/employeeUtils";
+import { localToday, prettyDate, toDateStr } from "../dashboard/employees/employeeUtils";
 
 const EMPLOYEE = "employee";
 
@@ -166,6 +166,11 @@ const Modal = ({ currentData, onRecordAdded, onClose }) => {
   const [selected, setSelected] = useState(() => initialSelection(currentData));
   const [employeeId, setEmployeeId] = useState(currentData?.employee || "");
   const [amount, setAmount] = useState(currentData?.amount?.toString() ?? "");
+  const today = localToday();
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const originalDate = isEdit ? toDateStr(new Date(currentData.createdAt)) : today;
+  const [date, setDate] = useState(originalDate);
+  const isBackdated = date !== today;
   const amountRef = useRef(null);
 
   const isEmployee = selected === EMPLOYEE;
@@ -194,12 +199,14 @@ const Modal = ({ currentData, onRecordAdded, onClose }) => {
         ? updateExpenseRecord({ recordId: currentData._id, data })
         : addExpenseRecord(data),
     onSuccess: () => {
+      const message = isEmployee
+        ? "Saved — amount deducted from the employee's salary."
+        : isEdit
+        ? "Record updated successfully!"
+        : "Record added successfully!";
+      // A past-dated record won't appear in today's list, so say where it went
       enqueueSnackbar(
-        isEmployee
-          ? "Saved — amount deducted from the employee's salary."
-          : isEdit
-          ? "Record updated successfully!"
-          : "Record added successfully!",
+        isBackdated ? `${message} (saved under ${prettyDate(date)})` : message,
         { variant: "success" }
       );
       onRecordAdded?.();
@@ -226,11 +233,19 @@ const Modal = ({ currentData, onRecordAdded, onClose }) => {
       return enqueueSnackbar("Enter an amount greater than zero.", { variant: "warning" });
     }
 
+    if (!date || date > today || date < monthStart) {
+      return enqueueSnackbar("Pick a date from this month, up to today.", {
+        variant: "warning",
+      });
+    }
+
     const data = {
       amount: value,
-      // The restaurant's calendar day — used for the employee's salary record
-      date: isEdit ? toDateStr(new Date(currentData.createdAt)) : localToday(),
+      // The restaurant's calendar day (also used for the employee's salary record)
+      date,
+      today,
     };
+    if (isEdit && date !== originalDate) data.moveToDate = true;
     if (isEmployee) data.employeeId = employeeId;
     else if (selected) data.categoryId = selected;
     else data.description = legacyDescription;
@@ -261,6 +276,36 @@ const Modal = ({ currentData, onRecordAdded, onClose }) => {
         </div>
 
         <div className="p-6">
+          <label className="block text-fg-muted mb-2 text-sm font-medium">
+            Date / දිනය
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={date}
+              min={monthStart}
+              max={today}
+              onChange={(e) => setDate(e.target.value)}
+              className={`flex-1 min-w-0 rounded-lg p-3 px-4 bg-surface text-fg focus:outline-none border ${
+                isBackdated ? "border-[#f6b100]" : "border-line focus:border-[#f6b100]"
+              }`}
+            />
+            {isBackdated && (
+              <button
+                type="button"
+                onClick={() => setDate(today)}
+                className="shrink-0 text-xs font-semibold text-accent bg-[#f6b100]/10 hover:bg-[#f6b100]/20 px-3 py-3 rounded-lg cursor-pointer"
+              >
+                Today
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-fg-dim mt-1.5 mb-4">
+            {isBackdated
+              ? `Will be saved under ${prettyDate(date)} — it won't show in today's list.`
+              : "Missed an expense? Pick an earlier day from this month."}
+          </p>
+
           <label className="block text-fg-muted mb-2 text-sm font-medium">
             Category / වර්ගය
           </label>

@@ -16,6 +16,33 @@ const serverToday = () => {
 const readDate = (value) =>
   typeof value === "string" && DATE_RE.test(value) ? value : serverToday();
 
+/**
+ * Validate a back-dated expense. `today` is the client's local calendar day
+ * (the restaurant's day; the server may run in UTC). Returns the timestamp to
+ * store, or null for "today" (use the current time).
+ * Dates before the 1st of this month are refused — the monthly cleanup would
+ * delete them straight away.
+ */
+const resolveExpenseTimestamp = (date, today) => {
+  if (date === undefined || date === null || date === "") return null;
+  if (typeof date !== "string" || !DATE_RE.test(date)) {
+    throw createHttpError(400, "Invalid expense date!");
+  }
+  const clientToday =
+    typeof today === "string" && DATE_RE.test(today) ? today : serverToday();
+  if (date > clientToday) {
+    throw createHttpError(400, "Expense date cannot be in the future!");
+  }
+  if (date < `${clientToday.slice(0, 7)}-01`) {
+    throw createHttpError(400, "Expense date must be within the current month!");
+  }
+  if (date === clientToday) return null;
+
+  // Midday keeps the record on the chosen day in both UTC and local time
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0, 0);
+};
+
 const getDateRange = (date) => {
   if (date === "all") return null;
   if (typeof date === "string" && DATE_RE.test(date)) {
@@ -109,6 +136,7 @@ const syncWithdrawal = async (expense, date) => {
   if (existing) {
     existing.employee = expense.employee;
     existing.amount = expense.amount;
+    existing.date = date;
     await existing.save();
   } else {
     const created = await EmployeeWithdrawal.create({
@@ -123,13 +151,24 @@ const syncWithdrawal = async (expense, date) => {
   }
 };
 
-// POST /api/expenses  { categoryId | employeeId, amount, date? }
+// POST /api/expenses  { categoryId | employeeId, amount, date?, today? }
+// `date` may be an earlier day this month, to add an expense that was missed.
 const addExpenseRecord = async (req, res, next) => {
   try {
     const input = await resolveExpenseInput(req.body);
+    const createdAt = resolveExpenseTimestamp(req.body.date, req.body.today);
+    if (createdAt) input.createdAt = createdAt;
 
     // Employee advances are always their own record, linked 1:1 to a withdrawal
     if (input.employee) {
+      const { historyStart } =
+        (await Employee.findById(input.employee, "historyStart").lean()) || {};
+      if (historyStart && readDate(req.body.date) < historyStart) {
+        throw createHttpError(
+          400,
+          "This employee's history was cleared after that date — pick a later date!"
+        );
+      }
       const expense = new Expenses(input);
       await syncWithdrawal(expense, readDate(req.body.date));
       try {
@@ -213,7 +252,8 @@ const getExpenseEmployees = async (req, res, next) => {
   }
 };
 
-// PUT /api/expenses/:id  { data: { categoryId | employeeId, amount, date? } }
+// PUT /api/expenses/:id  { data: { categoryId | employeeId, amount, date?, today?, moveToDate? } }
+// With moveToDate the record is moved to `date` (another day this month).
 const updateExpenseRecord = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -224,6 +264,11 @@ const updateExpenseRecord = async (req, res, next) => {
     if (!expense) throw createHttpError(404, "Expense record not found.");
 
     const input = await resolveExpenseInput(body, expense.employee);
+    if (body.moveToDate) {
+      const createdAt = resolveExpenseTimestamp(body.date, body.today) || new Date();
+      // createdAt is immutable by default — moving a record is deliberate
+      expense.$set("createdAt", createdAt, undefined, { overwriteImmutable: true });
+    }
     Object.assign(expense, input);
     await syncWithdrawal(expense, readDate(body.date));
     await expense.save();
