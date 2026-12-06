@@ -5,10 +5,32 @@ const mongoose = require("mongoose");
 const OrderTypes = require("../enum/orderTypes");
 const connectDB = require("../config/database");
 
+// The till's per-cart id: accept only a short opaque token
+const readClientRequestId = (value) =>
+  typeof value === "string" && /^[\w-]{8,100}$/.test(value) ? value : null;
+
+const sendExistingOrder = (res, order) =>
+  res.status(200).json({
+    success: true,
+    message: "Order already placed",
+    data: order,
+    duplicate: true,
+  });
+
 const addOrder = async (req, res, next) => {
   try {
     await connectDB();
     const body = { ...req.body };
+
+    // A repeat of a request we've already handled returns that order —
+    // a double tap or a retry must never create a second order
+    const clientRequestId = readClientRequestId(body.clientRequestId);
+    delete body.clientRequestId;
+    if (clientRequestId) {
+      const existing = await Order.findOne({ clientRequestId });
+      if (existing) return sendExistingOrder(res, existing);
+      body.clientRequestId = clientRequestId;
+    }
 
     // Validate table only if provided
     if (body.table !== undefined && body.table !== null && body.table !== "") {
@@ -63,7 +85,17 @@ const addOrder = async (req, res, next) => {
     order.orderId = `${datePrefix} - ${counter.count}`;
     order.orderStatus = body.orderStatus || OrderTypes.INPROGRESS;
 
-    await order.save();
+    try {
+      await order.save();
+    } catch (error) {
+      // Two identical requests raced past the check above; the unique index
+      // stopped the second one, so answer with the order the first created
+      if (clientRequestId && error?.code === 11000) {
+        const existing = await Order.findOne({ clientRequestId });
+        if (existing) return sendExistingOrder(res, existing);
+      }
+      throw error;
+    }
 
     return res.status(201).json({
       success: true,

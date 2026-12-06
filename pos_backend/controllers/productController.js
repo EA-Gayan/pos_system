@@ -13,7 +13,7 @@ const addProduct = async (req, res, next) => {
     const category = await Category.findById(categoryId);
     if (!category) {
       const error = createHttpError(400, "Category not found!");
-      return error;
+      return next(error);
     }
 
     // Check if product already exists (same name + same category)
@@ -63,7 +63,7 @@ const getProductsByCategory = async (req, res, next) => {
     const category = await Category.findById(id);
     if (!category) {
       const error = createHttpError(400, "Category not found!");
-      return error;
+      return next(error);
     }
 
     // Find products with that category
@@ -89,7 +89,7 @@ const updateProduct = async (req, res, next) => {
       const category = await Category.findById(categoryId);
       if (!category) {
         const error = createHttpError(400, "Category not found!");
-        return error;
+        return next(error);
       }
     }
 
@@ -107,7 +107,7 @@ const updateProduct = async (req, res, next) => {
 
     if (!updatedProduct) {
       const error = createHttpError(404, "Product not found!");
-      return error;
+      return next(error);
     }
 
     res.status(200).json({

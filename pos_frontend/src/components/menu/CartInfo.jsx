@@ -134,7 +134,7 @@ const CartInfo = ({ isOpen = true, onClose = () => {} }) => {
                   </h1>
                   {item.isCombo && item.comboProducts && (
                     <div className="mt-2 pl-2 border-l-2 border-[#f6b100]/30">
-                      <p className="text-accent text-xs font-semibold mb-1">Includes:</p>
+                      <p className="text-accent text-xs font-semibold mb-1">Each combo includes:</p>
                       {item.comboProducts.map((product, index) => (
                         <p key={index} className="text-fg-muted text-xs">
                           • {product.quantity}x {product.name}

@@ -1,5 +1,5 @@
 const express = require("express");
-const { isVerifiedUser } = require("../middleware/tokenVerification");
+const { isVerifiedUser, isAdmin } = require("../middleware/tokenVerification");
 const {
   addProduct,
   getProductsByCategory,
@@ -9,9 +9,10 @@ const {
 } = require("../controllers/productController");
 const router = express.Router();
 
-router.route("/").post(isVerifiedUser, addProduct);
+// Everyone reads and searches the menu; only admins change it
+router.route("/").post(isVerifiedUser, isAdmin, addProduct);
 router.route("/search").post(isVerifiedUser, searchProduct);
 router.route("/:id").get(isVerifiedUser, getProductsByCategory);
-router.route("/:id").put(isVerifiedUser, updateProduct);
-router.route("/delete/:id").delete(isVerifiedUser, deleteProduct);
+router.route("/:id").put(isVerifiedUser, isAdmin, updateProduct);
+router.route("/delete/:id").delete(isVerifiedUser, isAdmin, deleteProduct);
 module.exports = router;

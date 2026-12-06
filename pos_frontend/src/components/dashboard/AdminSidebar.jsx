@@ -3,6 +3,7 @@ import { BiSolidDish } from "react-icons/bi";
 import {
   FaHome,
   FaStar,
+  FaUserShield,
   FaUsers,
 } from "react-icons/fa";
 import { HiOutlineDocumentReport } from "react-icons/hi";
@@ -109,6 +110,13 @@ const AdminSidebar = ({
           shortLabel: "Employees",
           icon: <FaUsers className="text-lg" />,
           path: "/dashboard/employees",
+        },
+        {
+          id: "users",
+          label: "User Accounts",
+          shortLabel: "Accounts",
+          icon: <FaUserShield className="text-lg" />,
+          path: "/dashboard/users",
         },
       ],
     },

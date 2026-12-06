@@ -7,6 +7,7 @@ import { enqueueSnackbar } from "notistack";
 import { removeCustomer } from "../../redux/slices/customerSlice";
 import Invoice from "../invoice/invoice";
 import { OrderTypes } from "../../enum/orderTypes";
+import useOrderRequestId from "../../hooks/useOrderRequestId";
 
 const Bill = () => {
   const cartData = useSelector((state) => state.cart);
@@ -19,6 +20,13 @@ const Bill = () => {
   const dispatch = useDispatch();
   const [showInvoice, setShowInvoice] = React.useState(false);
   const [orderInfo, setOrderInfo] = React.useState(null);
+
+  // Same cart → same id, so the server never creates the same order twice
+  const getOrderRequestId = useOrderRequestId(cartData);
+  // Blocks a second tap that lands before React re-renders the disabled button
+  const isSubmittingRef = React.useRef(false);
+  // Which button started the order, so only that one shows "Placing..." / "Printing..."
+  const [pendingAction, setPendingAction] = React.useState(null);
 
   const orderMutation = useMutation({
     mutationFn: (reqData) => addOrder(reqData),
@@ -65,6 +73,7 @@ const Bill = () => {
   const buildOrderPayload = () => {
     const selectedSession = parseInt(localStorage.getItem("selectedStatus"), 10);
     return {
+      clientRequestId: getOrderRequestId(),
       customerDetails: {
         name: customerData.customerName,
         phone: customerData.customerPhone,
@@ -84,6 +93,7 @@ const Bill = () => {
   };
 
   const handlePlaceOrder = async () => {
+    if (isSubmittingRef.current) return;
     if (!cartData.length) {
       enqueueSnackbar(
         "Cart is empty. Please add items before placing an order.",
@@ -96,6 +106,8 @@ const Bill = () => {
 
     const orderData = buildOrderPayload();
 
+    isSubmittingRef.current = true;
+    setPendingAction("place");
     try {
       // Wait for the order mutation to complete
       await orderMutation.mutateAsync(orderData);
@@ -104,10 +116,14 @@ const Bill = () => {
       setShowInvoice(true);
     } catch (error) {
       console.error("Order creation failed:", error);
+    } finally {
+      isSubmittingRef.current = false;
+      setPendingAction(null);
     }
   };
 
   const handlePrintReceipt = async () => {
+    if (isSubmittingRef.current) return;
     if (!cartData.length) {
       enqueueSnackbar(
         "Cart is empty. Please add items before placing an order.",
@@ -120,6 +136,8 @@ const Bill = () => {
 
     const orderData = buildOrderPayload();
 
+    isSubmittingRef.current = true;
+    setPendingAction("print");
     try {
       // Wait for the order mutation to complete
       const response = await orderMutation.mutateAsync(orderData);
@@ -160,8 +178,14 @@ const Bill = () => {
       enqueueSnackbar("Failed to create order", {
         variant: "error",
       });
+    } finally {
+      isSubmittingRef.current = false;
+      setPendingAction(null);
     }
   };
+
+  // TanStack Query v5 mutations expose isPending (isLoading no longer exists)
+  const isPlacingOrder = orderMutation.isPending;
 
   return (
     <>
@@ -190,15 +214,15 @@ const Bill = () => {
     hover:bg-[#e5a400]
     active:bg-[#d99a00]
     active:scale-95
-    ${orderMutation.isLoading
+    ${isPlacingOrder
               ? "opacity-50 cursor-not-allowed active:scale-100 hover:bg-[#f6b100]"
               : ""
             }
   `}
           onClick={handlePrintReceipt}
-          disabled={orderMutation.isLoading}
+          disabled={isPlacingOrder}
         >
-          {orderMutation.isLoading ? "Printing..." : "Print Order"}
+          {pendingAction === "print" ? "Printing..." : "Print Order"}
         </button>
         <button
           className={`
@@ -208,15 +232,15 @@ const Bill = () => {
     hover:bg-[#e5a400]
     active:bg-[#d99a00]
     active:scale-95
-    ${orderMutation.isLoading
+    ${isPlacingOrder
               ? "opacity-50 cursor-not-allowed active:scale-100 hover:bg-[#f6b100]"
               : ""
             }
   `}
           onClick={handlePlaceOrder}
-          disabled={orderMutation.isLoading}
+          disabled={isPlacingOrder}
         >
-          {orderMutation.isLoading ? "Placing..." : "Place Order"}
+          {pendingAction === "place" ? "Placing..." : "Place Order"}
         </button>
       </div>
 

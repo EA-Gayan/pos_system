@@ -3,6 +3,7 @@ const TableCart = require("../models/tableCartModel");
 const createHttpError = require("http-errors");
 const mongoose = require("mongoose");
 const connectDB = require("../config/database");
+const UserRoles = require("../enum/userRoles");
 
 const addTable = async (req, res, next) => {
   try {
@@ -11,13 +12,13 @@ const addTable = async (req, res, next) => {
 
     if (!tableNo) {
       const error = createHttpError(400, "Please provide table No!");
-      return error;
+      return next(error);
     }
 
     const isTableExist = await Table.findOne({ tableNo });
     if (isTableExist) {
       const error = createHttpError(400, "Table already exists!");
-      return error;
+      return next(error);
     }
 
     const newTable = new Table({ tableNo, noOfSeats });
@@ -71,6 +72,11 @@ const updateTable = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       const error = createHttpError(400, "Invalid Order ID!");
       return next(error);
+    }
+
+    // Staff set a table's status / current order; the seat count is an admin setting
+    if (noOfSeats !== undefined && req.user?.role !== UserRoles.ADMIN) {
+      return next(createHttpError(403, "Only admins can change a table's seats!"));
     }
 
     const tableUpdate = await Table.findByIdAndUpdate(

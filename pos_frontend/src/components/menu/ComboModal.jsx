@@ -70,23 +70,18 @@ const ComboModal = ({ isOpen, onClose, onCreateCombo }) => {
       return;
     }
 
-    // Create products array with multiplier applied
-    const productsWithMultiplier = selectedProducts.map(p => ({
-      ...p,
-      quantity: (p.quantity || 1) * multiplier
-    }));
-
     // Create name by concatenating product names
-    const productNames = selectedProducts.map(p => 
+    const productNames = selectedProducts.map(p =>
       (p.quantity || 1) > 1 ? `${p.quantity}x ${p.name}` : p.name
     ).join(" + ");
-    const comboName = `(${productNames}) × ${multiplier}`;
 
+    // One combo = the selected items once; the multiplier is how many combos.
+    // The cart keeps the combo as one unit, so +/− adds or removes whole combos.
     const comboData = {
-      name: comboName,
-      products: productsWithMultiplier,
-      totalPrice: calculateTotalPrice(),
-      totalItems: calculateTotalItems()
+      name: `(${productNames})`,
+      products: selectedProducts.map(p => ({ name: p.name, quantity: p.quantity || 1 })),
+      setPrice: selectedProducts.reduce((total, p) => total + p.price * (p.quantity || 1), 0),
+      sets: Number(multiplier),
     };
 
     onCreateCombo(comboData);

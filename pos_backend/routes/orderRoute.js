@@ -1,5 +1,9 @@
 const express = require("express");
-const { isVerifiedUser } = require("../middleware/tokenVerification");
+const {
+  isVerifiedUser,
+  isAdmin,
+  isCashierOrAdmin,
+} = require("../middleware/tokenVerification");
 const {
   addOrder,
   getOrders,
@@ -13,12 +17,14 @@ const {
 } = require("../controllers/getTotalEarningController");
 const router = express.Router();
 
-router.route("/earnings").post(isVerifiedUser, getTotalEarnings);
-router.route("/count").post(isVerifiedUser, getOrdersCount);
+// Home-page figures are admin-only; the Orders page is for cashiers and admins
+router.route("/earnings").post(isVerifiedUser, isAdmin, getTotalEarnings);
+router.route("/count").post(isVerifiedUser, isAdmin, getOrdersCount);
+// Every role places orders (waiters complete table orders)
 router.route("/").post(isVerifiedUser, addOrder);
-router.route("/").get(isVerifiedUser, getOrders);
-router.route("/recentOrders").get(isVerifiedUser, getRecentOrders);
-router.route("/findOrders").post(isVerifiedUser, findOrders);
-router.route("/:id").put(isVerifiedUser, updateOrder);
+router.route("/").get(isVerifiedUser, isCashierOrAdmin, getOrders);
+router.route("/recentOrders").get(isVerifiedUser, isAdmin, getRecentOrders);
+router.route("/findOrders").post(isVerifiedUser, isCashierOrAdmin, findOrders);
+router.route("/:id").put(isVerifiedUser, isCashierOrAdmin, updateOrder);
 
 module.exports = router;

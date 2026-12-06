@@ -1,12 +1,10 @@
-import React, { useEffect, useState } from "react";
 import logo from "../assets/images/logo-modified.png";
 import restaurant from "../assets/images/restaurant-img.jpg";
-import Register from "../components/auth/Register";
 import Login from "../components/auth/Login";
 import ThemeToggle from "../components/shared/ThemeToggle";
-const Auth = () => {
-  const [isRegister, setIsRegister] = useState(false);
 
+// Login only — staff accounts are created by an admin (Dashboard → User Accounts)
+const Auth = () => {
   return (
     <div className="relative flex min-h-screen w-full bg-app">
       {/* Theme toggle (the main header is hidden on this page) */}
@@ -48,27 +46,14 @@ const Auth = () => {
           </div>
 
           <h2 className="text-2xl sm:text-4xl text-center mt-6 sm:mt-10 font-semibold text-accent mb-6 sm:mb-10">
-            {isRegister ? "Employee Registration" : "Employee Login"}
+            Employee Login
           </h2>
 
-          {/* Components */}
-          {isRegister ? <Register setIsRegister={setIsRegister} /> : <Login />}
+          <Login />
 
-          <div className="flex justify-center mt-6">
-            <p className="text-sm text-fg-muted">
-              {isRegister ? "Already have an account?" : "Don't have an account?"}
-              <a
-                onClick={(e) => {
-                  e.preventDefault();
-                  setIsRegister(!isRegister);
-                }}
-                className="text-accent font-semibold hover:underline cursor-pointer ml-1"
-                href="#"
-              >
-                {isRegister ? "Sign in" : "Sign up"}
-              </a>
-            </p>
-          </div>
+          <p className="text-center text-sm text-fg-muted mt-6">
+            No account yet? Ask an admin to create one for you.
+          </p>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const UserRoles = require("../enum/userRoles");
 
 const userSchema = new mongoose.Schema(
   {
@@ -31,14 +32,25 @@ const userSchema = new mongoose.Schema(
     password: {
       type: String,
       required: true,
+      // Never loaded unless asked for — login uses .select("+password")
+      select: false,
     },
     role: {
       type: String,
       required: true,
+      enum: Object.values(UserRoles),
     },
   },
   { timestamps: true }
 );
+
+// Never send the password hash to the browser
+userSchema.set("toJSON", {
+  transform: (_doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
 
 // Hash the password before saving
 userSchema.pre("save", async function (next) {
